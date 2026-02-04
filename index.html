@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多功能時間與日期圖片生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            filter: drop-shadow(0 30px 40px rgba(0,0,0,0.6));
+            transition: all 0.3s ease;
+        }
+
+        .mode-btn.active {
+            background-color: #2563eb;
+            color: white;
+        }
+
+        input[type="checkbox"] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center py-10 px-4">
+
+    <div class="max-w-md w-full space-y-6 bg-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-700">
+        <div class="text-center">
+            <h1 class="text-2xl font-bold mb-2">時間日期生成器</h1>
+            <p class="text-slate-400 text-sm">生成具備質感的時鐘、日曆與月曆</p>
+        </div>
+
+        <div class="space-y-4">
+            <!-- 模式切換 -->
+            <div class="grid grid-cols-2 gap-2 p-1 bg-slate-700 rounded-lg">
+                <button onclick="setMode('digital')" id="btn-digital" class="mode-btn py-2 rounded-md text-sm font-medium transition-all active">數位時鐘</button>
+                <button onclick="setMode('analog')" id="btn-analog" class="mode-btn py-2 rounded-md text-sm font-medium transition-all text-slate-300">指針時鐘</button>
+                <button onclick="setMode('daily')" id="btn-daily" class="mode-btn py-2 rounded-md text-sm font-medium transition-all text-slate-300">單日日曆</button>
+                <button onclick="setMode('monthly')" id="btn-monthly" class="mode-btn py-2 rounded-md text-sm font-medium transition-all text-slate-300">完整月曆</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">選擇日期</label>
+                    <input type="date" id="dateInput" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">選擇時間</label>
+                    <input type="time" id="timeInput" class="w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white" value="10:00">
+                </div>
+            </div>
+
+            <!-- 動態顯示的選項 -->
+            <div id="optionsPanel" class="bg-slate-900/50 p-3 rounded-lg border border-slate-700 space-y-3">
+                <div id="dailyOptions" class="flex items-center gap-2">
+                    <input type="checkbox" id="showWeekday" checked class="w-4 h-4">
+                    <label for="showWeekday" class="text-xs text-slate-300">單日日曆顯示「星期」</label>
+                </div>
+                <div id="monthlyOptions" class="space-y-3">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="showYear" checked class="w-4 h-4">
+                        <label for="showYear" class="text-xs text-slate-300">完整月曆顯示「年份」</label>
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <label class="text-[10px] text-slate-500 font-bold uppercase">星期顯示語言</label>
+                        <select id="langSelect" class="bg-slate-700 text-xs text-white border border-slate-600 rounded px-2 py-1 outline-none">
+                            <option value="zh">中文 (日、一、二...)</option>
+                            <option value="en">英文 (SUN, MON...)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">主色調</label>
+                    <input type="color" id="colorPicker" value="#3b82f6" class="w-full h-10 rounded-lg cursor-pointer bg-slate-700 border-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1">機殼顏色</label>
+                    <input type="color" id="casePicker" value="#1e293b" class="w-full h-10 rounded-lg cursor-pointer bg-slate-700 border-none">
+                </div>
+            </div>
+
+            <button id="generateBtn" class="w-full bg-slate-600 hover:bg-slate-500 text-white font-bold py-3 rounded-lg transition-colors shadow-lg active:transform active:scale-95">
+                刷新圖片預覽
+            </button>
+        </div>
+
+        <div class="mt-6 flex flex-col items-center">
+            <canvas id="mainCanvas" width="1000" height="850"></canvas>
+            
+            <button id="downloadBtn" class="mt-6 flex items-center gap-2 text-blue-400 hover:text-blue-300 font-medium transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                儲存為 PNG 圖片
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const dateInput = document.getElementById('dateInput');
+        const timeInput = document.getElementById('timeInput');
+        const colorPicker = document.getElementById('colorPicker');
+        const casePicker = document.getElementById('casePicker');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const showWeekday = document.getElementById('showWeekday');
+        const showYear = document.getElementById('showYear');
+        const langSelect = document.getElementById('langSelect');
+
+        let currentMode = 'digital';
+
+        // 初始化日期為今天
+        const today = new Date();
+        dateInput.value = today.toISOString().split('T')[0];
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active', 'bg-blue-600', 'text-white'));
+            document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.add('text-slate-300'));
+            const activeBtn = document.getElementById(`btn-${mode}`);
+            activeBtn.classList.add('active', 'bg-blue-600', 'text-white');
+            activeBtn.classList.remove('text-slate-300');
+            
+            // 切換選項面板顯示
+            document.getElementById('dailyOptions').style.display = mode === 'daily' ? 'flex' : 'none';
+            document.getElementById('monthlyOptions').style.display = mode === 'monthly' ? 'block' : 'none';
+            
+            // 月曆模式時放大畫布高度
+            canvas.height = (mode === 'monthly') ? 1000 : 850;
+            
+            draw();
+        }
+
+        function darkenColor(hex, percent) {
+            const num = parseInt(hex.replace('#',''), 16),
+            amt = Math.round(2.55 * percent),
+            R = (num >> 16) - amt, G = (num >> 8 & 0x00FF) - amt, B = (num & 0x0000FF) - amt;
+            return "#" + (0x1000000 + (R<255?R<0?0:R:255)*0x10000 + (G<255?G<0?0:G:255)*0x100 + (B<255?B<0?0:B:255)).toString(16).slice(1);
+        }
+
+        function drawRoundedRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y); ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height); ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius); ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+
+        function drawDigital(centerX, centerY, ledColor, caseColor) {
+            const [hours, minutes] = timeInput.value.split(':');
+            let h12 = parseInt(hours);
+            const ampm = h12 >= 12 ? 'p.m.' : 'a.m.';
+            h12 = h12 % 12 || 12;
+            const timeStr = `${h12.toString().padStart(2, '0')}:${minutes}`;
+
+            const w = 800, h = 400, r = 40;
+            ctx.fillStyle = caseColor;
+            drawRoundedRect(ctx, centerX - w/2, centerY - h/2, w, h, r);
+            ctx.fill();
+            
+            ctx.fillStyle = '#111';
+            drawRoundedRect(ctx, centerX - w/2 + 50, centerY - h/2 + 50, w - 100, h - 100, 10);
+            ctx.fill();
+
+            ctx.fillStyle = ledColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = 'bold 180px "Share Tech Mono", monospace';
+            ctx.fillText(timeStr, centerX - 40, centerY);
+            
+            ctx.font = 'bold 40px "Share Tech Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(ampm, centerX + 220, centerY + 50);
+        }
+
+        function drawAnalog(centerX, centerY, mainColor, caseColor) {
+            const r = 300;
+            ctx.fillStyle = caseColor;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, r + 20, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fdfdfd';
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            const [hours, minutes] = timeInput.value.split(':').map(Number);
+            const hAngle = ((hours % 12 + minutes / 60) * 30 - 90) * (Math.PI / 180);
+            const mAngle = (minutes * 6 - 90) * (Math.PI / 180);
+
+            ctx.strokeStyle = '#333';
+            for(let i=0; i<60; i++) {
+                const angle = i * 6 * Math.PI / 180;
+                const len = i % 5 === 0 ? 25 : 10;
+                ctx.lineWidth = i % 5 === 0 ? 5 : 2;
+                ctx.beginPath();
+                ctx.moveTo(centerX + (r-5)*Math.cos(angle), centerY + (r-5)*Math.sin(angle));
+                ctx.lineTo(centerX + (r-5-len)*Math.cos(angle), centerY + (r-5-len)*Math.sin(angle));
+                ctx.stroke();
+            }
+
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#333'; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX + 220 * Math.cos(mAngle), centerY + 220 * Math.sin(mAngle)); ctx.stroke();
+
+            ctx.strokeStyle = mainColor; ctx.lineWidth = 14;
+            ctx.beginPath(); ctx.moveTo(centerX, centerY);
+            ctx.lineTo(centerX + 150 * Math.cos(hAngle), centerY + 150 * Math.sin(hAngle)); ctx.stroke();
+
+            ctx.fillStyle = '#333';
+            ctx.beginPath(); ctx.arc(centerX, centerY, 15, 0, Math.PI * 2); ctx.fill();
+        }
+
+        function drawDaily(centerX, centerY, mainColor, caseColor) {
+            const date = new Date(dateInput.value);
+            const day = date.getDate();
+            const month = date.getMonth() + 1;
+            const year = date.getFullYear();
+            const weekDay = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"][date.getDay()];
+
+            const w = 600, h = 700, r = 30;
+            ctx.fillStyle = caseColor;
+            drawRoundedRect(ctx, centerX - w/2, centerY - h/2, w, h, r);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff';
+            drawRoundedRect(ctx, centerX - w/2 + 30, centerY - h/2 + 30, w - 60, h - 60, 10);
+            ctx.fill();
+
+            ctx.fillStyle = mainColor;
+            ctx.beginPath();
+            ctx.roundRect(centerX - w/2 + 30, centerY - h/2 + 30, w - 60, 120, [10, 10, 0, 0]);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 50px "Noto Sans TC"';
+            ctx.fillText(`${year}年 ${month}月`, centerX, centerY - h/2 + 105);
+
+            ctx.fillStyle = '#111';
+            ctx.font = 'bold 280px "Noto Sans TC"';
+            ctx.fillText(day, centerX, centerY + 50);
+
+            if (showWeekday.checked) {
+                ctx.fillStyle = (date.getDay() === 0 || date.getDay() === 6) ? mainColor : '#666';
+                ctx.font = 'bold 60px "Noto Sans TC"';
+                ctx.fillText(weekDay, centerX, centerY + 240);
+            }
+        }
+
+        function drawMonthly(centerX, centerY, mainColor, caseColor) {
+            const date = new Date(dateInput.value);
+            const year = date.getFullYear();
+            const month = date.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            const w = 900, h = 900, r = 40;
+            // 1. 外殼
+            ctx.fillStyle = caseColor;
+            drawRoundedRect(ctx, centerX - w/2, centerY - h/2, w, h, r);
+            ctx.fill();
+
+            // 2. 內部白色背景
+            ctx.fillStyle = '#fcfcfc';
+            drawRoundedRect(ctx, centerX - w/2 + 30, centerY - h/2 + 30, w - 60, h - 60, 20);
+            ctx.fill();
+
+            // 3. 背景大月份水印
+            ctx.fillStyle = mainColor + '08'; // 超淡透明
+            ctx.font = 'bold 450px "Noto Sans TC"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(month + 1, centerX, centerY + 50);
+
+            // 4. 週末著色區塊
+            const cellW = 115, cellH = 100;
+            const startX = centerX - (cellW * 7) / 2 + cellW / 2;
+            const startY = centerY - h/2 + 280;
+            
+            ctx.fillStyle = mainColor + '05'; // 週末淡底色
+            ctx.fillRect(startX - cellW/2, startY - 40, cellW, h - 350); // 週日
+            ctx.fillRect(startX + cellW * 6 - cellW/2, startY - 40, cellW, h - 350); // 週六
+
+            // 5. 標題
+            ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center';
+            const monthNamesEn = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+            const monthNamesZh = ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+            
+            ctx.font = 'bold 70px Arial';
+            let titleY = centerY - h/2 + 130;
+            ctx.fillText(langSelect.value === 'en' ? monthNamesEn[month] : monthNamesZh[month], centerX, titleY);
+            
+            if (showYear.checked) {
+                ctx.font = 'bold 36px Arial';
+                ctx.fillStyle = mainColor;
+                ctx.fillText(year, centerX, titleY + 55);
+            }
+
+            // 6. 星期欄位
+            const weeksEn = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+            const weeksZh = ["日", "一", "二", "三", "四", "五", "六"];
+            const currentWeeks = langSelect.value === 'en' ? weeksEn : weeksZh;
+            
+            ctx.font = 'bold 24px Arial';
+            currentWeeks.forEach((w, i) => {
+                ctx.fillStyle = (i === 0 || i === 6) ? mainColor : '#64748b';
+                ctx.fillText(w, startX + i * cellW, startY);
+            });
+
+            // 7. 日期格線
+            ctx.font = '500 40px Arial';
+            let d = 1;
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 7; col++) {
+                    const idx = row * 7 + col;
+                    if (idx >= firstDay && d <= daysInMonth) {
+                        const isSelected = d === new Date(dateInput.value).getDate();
+                        const x = startX + col * cellW;
+                        const y = startY + 90 + row * cellH;
+                        
+                        if (isSelected) {
+                            ctx.fillStyle = mainColor;
+                            drawRoundedRect(ctx, x - 45, y - 55, 90, 90, 20);
+                            ctx.fill();
+                            ctx.fillStyle = '#fff';
+                        } else {
+                            ctx.fillStyle = (col === 0 || col === 6) ? mainColor : '#1e293b';
+                        }
+                        
+                        ctx.fillText(d, x, y);
+                        d++;
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2;
+            const mainColor = colorPicker.value;
+            const caseColor = casePicker.value;
+
+            switch(currentMode) {
+                case 'digital': drawDigital(cx, cy, mainColor, caseColor); break;
+                case 'analog': drawAnalog(cx, cy, mainColor, caseColor); break;
+                case 'daily': drawDaily(cx, cy, mainColor, caseColor); break;
+                case 'monthly': drawMonthly(cx, cy, mainColor, caseColor); break;
+            }
+        }
+
+        [dateInput, timeInput, colorPicker, casePicker, showWeekday, showYear, langSelect].forEach(el => el.addEventListener('input', draw));
+        generateBtn.addEventListener('click', draw);
+        downloadBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = `${currentMode}-output.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        window.onload = () => { 
+            setMode('digital');
+        };
+    </script>
+</body>
+</html>
